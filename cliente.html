@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <title>Cliente PIRS</title>
+    <style>
+        /* Estilos básicos para parecer uma app */
+        body { font-family: sans-serif; background-color: #333; }
+        .window { 
+            background-color: #f0f0f0; border: 1px solid #ccc; 
+            padding: 10px; width: 300px; margin: 50px auto; 
+            box-shadow: 0 4px 8px rgba(0,0,0,0.2); border-radius: 5px;
+        }
+        .button { 
+            padding: 10px 15px; font-size: 14px; cursor: pointer;
+            border: 1px solid #999; border-radius: 3px;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="root"></div>
+
+    <script>
+        const ws = new WebSocket("ws://localhost:8765");
+        const root = document.getElementById("root");
+
+        // Função para enviar eventos ao servidor
+        function sendEvent(elementId, eventType) {
+            const event = {
+                action: "EVENT",
+                id: elementId,
+                type: eventType
+            };
+            ws.send(JSON.stringify(event));
+        }
+
+        ws.onmessage = function (event) {
+            const command = JSON.parse(event.data);
+            console.log("Comando recebido:", command);
+
+            const { action, id, properties } = command;
+            let element = document.getElementById(id);
+
+            switch (action) {
+                case "CREATE":
+                    if (properties.type === 'window') {
+                        element = document.createElement('div');
+                        element.className = 'window';
+                        element.id = id;
+                        document.title = properties.title; // Título da janela do navegador
+                        root.appendChild(element);
+                    } else if (properties.type === 'button') {
+                        element = document.createElement('button');
+                        element.id = id;
+                        element.className = 'button';
+                        element.innerText = properties.text;
+                        element.onclick = () => sendEvent(id, 'click'); // Envia evento de clique
+                        
+                        const parent = document.getElementById(properties.parent);
+                        parent.appendChild(element);
+                    }
+                    break;
+
+                case "UPDATE":
+                    if (element && properties.text) {
+                        element.innerText = properties.text;
+                    }
+                    break;
+                
+                // Outros casos como DELETE iriam aqui
+            }
+        };
+
+        ws.onopen = function() {
+            console.log("Conectado ao servidor PIRS.");
+        };
+
+        ws.onerror = function(error) {
+            console.error("Erro no WebSocket:", error);
+            root.innerHTML = "<p>Não foi possível conectar ao servidor PIRS.</p>";
+        };
+    </script>
+</body>
+</html>
